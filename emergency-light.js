@@ -44,6 +44,7 @@
   if(code==='invalid_asset')return 'ไม่พบโคมไฟตัวนี้ในทะเบียนของหน่วยงาน';
   if(code==='request_conflict')return 'รหัสคำขอไม่ตรงกับข้อมูล กรุณาตรวจประวัติก่อนส่งใหม่';
   if(code==='busy')return 'ระบบกำลังบันทึกรายการอื่น กรุณาลองอีกครั้ง';
+  if(code==='rate_limited')return 'มีการส่งข้อมูลจำนวนมากในช่วงนี้ กรุณารอสักครู่แล้วส่งใหม่ (รายการที่ส่งแล้วไม่สูญหาย)';
   if(code==='unavailable'||code==='source_error'||code==='SCHEMA_NOT_READY')return 'ยังอ่านหรือบันทึกข้อมูลไม่ได้ กรุณาตรวจการตั้งค่าฐานข้อมูล';
   return fallback;
  }
@@ -85,8 +86,8 @@
    if(state){
     refreshAt=Math.min(refreshAt,state.at+checkedTtl);
     const badges=node('div','','asset-check-status');
-    badges.append(node('span','✓ ตรวจแล้ว','asset-check-badge'));
-    if(state.outcome==='fault')badges.append(node('span','พบข้อบกพร่อง','asset-check-badge asset-fault-badge'));
+    badges.append(node('span','✓ ส่งผลแล้ว · รอตรวจสอบ','asset-check-badge'));
+    if(state.outcome==='fault')badges.append(node('span','แจ้งข้อบกพร่อง','asset-check-badge asset-fault-badge'));
     card.append(badges);
    }
    const buttons=node('div','','row-actions');
@@ -148,7 +149,7 @@
    showRows(visibleItems);setReady(true);msg(success||(!data.items.length?'ยังไม่มีรายการในหน่วยงานนี้':'พบ '+data.items.length+' รายการ'));
   }catch(e){if(n===generation)fail(e.message||'ยังโหลดทะเบียนไม่ได้');}
  }
- function openAdd(){if(!ready||busy)return;selected=null;$('add-form').reset();pick('adding');$('number').focus();}
+ function openAdd(){if(!ready||busy)return;showReceipt();selected=null;$('add-form').reset();pick('adding');$('number').focus();}
  const inspectorMemory=new Map();
  const inspectorKey=()=>slug?'oppe.emergency-light.inspector.'+(demo?'demo':'private')+'.v1.'+slug:null;
  const lastInspector=()=>{const key=inspectorKey();if(!key)return '';if(inspectorMemory.has(key))return inspectorMemory.get(key);try{const name=(demo?window.localStorage:window.sessionStorage).getItem(key);return str(name,150)?name.trim():'';}catch(_){return '';}};
@@ -159,7 +160,7 @@
   $('inspectorName').value='';$('clear-inspector').hidden=true;$('inspectorName').focus();
  });
  function openInspect(asset){
-  if(!ready||busy)return;selected=asset;const f=$('inspect-form');f.reset();pick('inspecting');
+  if(!ready||busy)return;showReceipt();selected=asset;const f=$('inspect-form');f.reset();pick('inspecting');
   $('targetNumber').value=asset.assetNo;$('targetLocation').value=asset.location;$('inspectionDate').value=$('inspectionDate').max=today();
   f.elements.testStatus.value=f.elements.batteryStatus.value='ปกติ';recallInspector();
  }
@@ -233,12 +234,19 @@
  $('history-close').addEventListener('click',closeHistory);
  historyDialog.addEventListener('cancel',e=>{e.preventDefault();closeHistory();});
  $('history-year').addEventListener('change',e=>historyYear(Number(e.currentTarget.value)));
+ function showReceipt(kind,r){
+  const box=$('receipt');if(!r){box.hidden=true;return;}
+  $('receipt-ref').textContent=r.reference;
+  $('receipt-detail').textContent=(kind==='add'?'โคมใหม่จะแสดงในทะเบียนหลังเจ้าหน้าที่ตรวจรับ':'ผลตรวจจะแสดงในประวัติหลังเจ้าหน้าที่ตรวจรับ ไม่เปลี่ยนสถานะการตรวจเดิมก่อนตรวจรับ')+(r.duplicate?' · ส่งซ้ำ ใช้เลขอ้างอิงเดิม ไม่เพิ่มรายการใหม่':'');
+  box.hidden=false;box.focus();
+ }
  async function save(form,kind,name,data){
   if(busy)return;
-  let done=false;try{
+  let done=false,receipt=null;try{
    const {id,key}=attempt(kind,data);formBusy(form,true);msg('กำลังบันทึก…');
    const resp=await rpc(name,dept,data,id);
-   if(resp?.status!=='success'){msg(outputError(resp?.code??resp?.status,'ยังไม่ได้ยืนยันการบันทึก'));return;}
+   if(resp?.status!=='success'&&resp?.status!=='received'){msg(outputError(resp?.code??resp?.status,'ยังไม่ได้ยืนยันการบันทึก'));return;}
+   receipt=resp.status==='received'?resp:null;
    if(resp.requestId!==id||(kind==='inspect'&&!demo&&resp.assetId!==data.assetId)){
     msg('ยังไม่ได้ยืนยันการบันทึก กรุณาตรวจรายการก่อนส่งซ้ำ');return;
    }
@@ -246,7 +254,9 @@
    if(kind==='inspect'){rememberChecked(data);rememberInspector(data.inspectorName);}
   }catch(e){msg(e.message||'ยังไม่ได้ยืนยันการบันทึก');}
   finally{formBusy(form,false);}
-  if(done&&kind==='inspect'){
+  if(done&&receipt){
+   selected=null;pick('inventory');showRows(visibleItems);setReady(true);msg('รับข้อมูลแล้ว รอตรวจสอบ เลขอ้างอิง '+receipt.reference);showReceipt(kind,receipt);
+  }else if(done&&kind==='inspect'){
    selected=null;pick('inventory');showRows(visibleItems);setReady(true);msg('บันทึกผลตรวจแล้ว');
   }else if(done)load('เพิ่มรายการแล้ว');
  }

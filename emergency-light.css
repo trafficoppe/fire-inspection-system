@@ -87,3 +87,4 @@ button,.button-link{
 .export-status{color:#44584c;font-size:.9rem;margin:8px 0 0}
 .export-status:empty{display:none}
 @media(max-width:360px){#inventory-pdf{flex:1 0 100%}}
+.receipt{border:1.5px solid #8fb27c;border-radius:12px;background:#f1f8ec;padding:10px 14px;margin:10px 0}.receipt p{margin:2px 0}.receipt-title{font-weight:700;color:#27583c}#receipt-ref{font-size:1.15em;letter-spacing:.04em;user-select:all}
