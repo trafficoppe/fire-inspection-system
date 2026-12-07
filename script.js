@@ -394,16 +394,24 @@ async function readTankHistory(assetCode, department) {
         clearTimeout(timeout);
     }
 }
+// Old form wrote Bangkok time as day/month/year. Sheets en_US converted
+// ambiguous text to a Date, so the history API serializes those cells as ISO.
+function legacyTankTimestamp(raw) {
+    const day = FireReport.date(raw);
+    if (!day || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(String(raw ?? '').trim()) || day.getDate() > 12) return day;
+    return new Date(day.getFullYear(), day.getDate() - 1, day.getMonth() + 1, day.getHours(), day.getMinutes(), day.getSeconds(), day.getMilliseconds());
+}
 function selectTankMonths(logs, limitYear) {
     const years = new Map();
     let invalidDate = false;
     for (const log of logs) {
         const selected = String(log.inspectionDate ?? '').trim();
-        const day = FireReport.date(selected || log.timestamp);
+        const recorded = selected ? FireReport.date(log.timestamp) : legacyTankTimestamp(log.timestamp);
+        const day = selected ? FireReport.date(selected) : recorded;
         if (!day) { invalidDate = true; continue; }
         const year = day.getFullYear(), month = day.getMonth();
         if (year > limitYear) continue;
-        const stamp = FireReport.date(log.timestamp)?.getTime() ?? -Infinity;
+        const stamp = recorded?.getTime() ?? -Infinity;
         if (!years.has(year)) years.set(year, new Map());
         const entries = years.get(year), old = entries.get(month), time = day.getTime();
         if (!old || time > old.time || (time === old.time && stamp > old.stamp)) entries.set(month,{log,time,stamp});
