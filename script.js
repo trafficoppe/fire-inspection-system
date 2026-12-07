@@ -254,7 +254,8 @@ function renderList(data, container, countBadge) {
                         </div>
                     </div>
                     <div class="tank-actions">
-                        <button type="button" class="tank-button" onclick="event.stopPropagation(); refillRecord(${recordIndex})">เติมน้ำยา</button>
+                                                <button type="button" class="tank-button" onclick="event.stopPropagation(); refillRecord(${recordIndex})">เติมน้ำยา</button>
+                        <button type="button" class="tank-button" onclick="event.stopPropagation(); showRefillHistory(${recordIndex})">ประวัติการเติมน้ำยา</button>
                         <button type="button" class="tank-button" onclick="event.stopPropagation(); historyRecord(${recordIndex})">ประวัติการตรวจ</button>
                         <button type="button" class="tank-button tank-primary" aria-label="ดาวน์โหลด PDF เฉพาะถังนี้" onclick="event.stopPropagation(); downloadRecordPdf(${recordIndex},this)">PDF</button>
                     </div>
@@ -550,4 +551,67 @@ function filterExtinguisher() {
             item.style.display = "none";
         }
     });
+}
+
+
+// Read only the seven fields needed for refill history from the existing sheet.
+const refillHistoryFields = ['หมายเลขครุภัณฑ์','วันที่ดำเนินการเติม','วันครบกำหนด / หมดอายุ','ชนิดสารเคมี','น้ำหนักก่อนเติม (กก.)','น้ำหนักหลังเติม (กก.)','ชื่อหน่วยงาน'];
+async function showRefillHistory(recordIndex) {
+    const record = renderedRecords[recordIndex];
+    if (!record || record._ambiguousAsset || !assetOf(record)) { warnDuplicate(); return; }
+    const code = assetOf(record);
+    const dept = DEPT_NAME;
+    const create = (tag, parent, text, classes) => {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (classes) node.className = classes;
+        parent.append(node);
+        return node;
+    };
+    const dialog = create('dialog', document.body);
+    Object.assign(dialog.style, {width:'min(94vw, 520px)', maxWidth:'none', maxHeight:'85vh', overflow:'auto', padding:'18px', border:'1px solid #bdcdb5', borderRadius:'14px', color:'#203019', boxShadow:'0 10px 28px #183b2940'});
+    dialog.setAttribute('aria-labelledby','refill-history-heading');
+    let heading = create('h2', dialog, 'ประวัติการเติมน้ำยา', 'h5 mb-2');
+    heading.id = 'refill-history-heading';
+    create('p', dialog, 'ถังเลขที่ ' + (record['เลขที่ถัง'] || '-') + ' · ครุภัณฑ์ ' + code, 'small mb-3');
+    const close = create('button', dialog, 'ปิด', 'btn btn-outline-success mb-3');
+    close.type = 'button';
+    close.addEventListener('click', () => dialog.close());
+    const status = create('p', dialog, 'กำลังโหลดประวัติ…', 'mb-2');
+    status.setAttribute('role','status');
+    const controller = new AbortController();
+    dialog.addEventListener('close', () => { controller.abort(); dialog.remove(); }, {once:true});
+    dialog.showModal();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+        if (!Object.values(DEPT_MAP).includes(dept) || dept.includes("'")) throw Error('unknown department');
+        const url = new URL(EXTINGUISHER_TOTAL_URL);
+        url.pathname = url.pathname.replace(/\/export$/, '/gviz/tq');
+        url.search = new URLSearchParams({gid:'718772817', headers:'1', tqx:'out:csv', tq:"select B,D,E,F,G,H,M where M = '" + dept + "'"});
+        const response = await fetch(url, {cache:'no-store', signal:controller.signal});
+        if (!response.ok) throw Error('refill history unavailable');
+        const csv = FireSheet.parseCSV(await response.text());
+        const labels = (csv.shift() || []).map(x => x.trim());
+        if (!refillHistoryFields.every((v,i) => v === labels[i])) throw Error('unexpected refill columns');
+        const tidy = value => String(value ?? '').trim();
+        const dateOrder = raw => FireReport.date(raw)?.getTime() ?? -Infinity;
+        const history = csv.filter(row => tidy(row[0]) === code && tidy(row[6]) === dept)
+            .sort((a,b) => dateOrder(b[1]) - dateOrder(a[1]));
+        if (!dialog.open) return;
+        if (!history.length) { status.textContent = 'ไม่พบประวัติการเติมน้ำยาของถังนี้'; return; }
+        status.textContent = 'พบ ' + history.length + ' รายการ';
+        const dateFormat = new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'short',year:'numeric'});
+        const fmtDate = raw => { const day = FireReport.date(raw); return day ? dateFormat.format(day) : tidy(raw) || '–'; };
+        for (const row of history) {
+            const card = create('section', dialog, null, 'border rounded p-3 mb-2');
+            create('h3', card, 'เติมวันที่ ' + fmtDate(row[1]), 'h6 fw-bold mb-2');
+            create('p', card, 'หมดอายุ: ' + fmtDate(row[2]), 'mb-1');
+            create('p', card, 'ชนิดสาร: ' + (tidy(row[3]) || '–'), 'mb-1');
+            create('p', card, 'น้ำหนักก่อน / หลัง: ' + (tidy(row[4]) || '–') + ' / ' + (tidy(row[5]) || '–') + ' กก.', 'mb-0');
+        }
+    } catch (_) {
+        if (dialog.open) status.textContent = 'โหลดประวัติการเติมน้ำยาไม่สำเร็จ กรุณาปิดแล้วลองใหม่';
+    } finally {
+        clearTimeout(timeout);
+    }
 }
