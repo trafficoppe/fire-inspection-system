@@ -29,12 +29,15 @@ function date(v){
  m=text(v).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
  if(m){const d=new Date(+m[1],+m[2]-1,+m[3],+m[4]||0,+m[5]||0,+m[6]||0);return d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?d:null;}return null;
 }
+function inspectionTimestamp(row) {
+ return text(row['วันเวลาที่ตรวจ']) || text(row['Column 1']);
+}
 function inspectionDay(row) {
  const selected=text(row['วันที่ตรวจ']);
- return selected?date(selected):date(row['วันเวลาที่ตรวจ']);
+ return selected?date(selected):date(inspectionTimestamp(row));
 }
 function inspectionRecordedTime(row) {
- return date(row['วันเวลาที่ตรวจ'])?.getTime() ?? -Infinity;
+ return date(inspectionTimestamp(row))?.getTime() ?? -Infinity;
 }
 function status(r){
  const result=text(r['สรุปผล']);
