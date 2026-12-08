@@ -60,6 +60,11 @@ function setReportDepartment(scope){
 }
 
 function setReportSigner(scope){
+ const utilityLayout=scope===FireReport.utilityScope;
+ el('utilitySignatures').hidden=!utilityLayout;
+ el('defaultSignature').hidden=utilityLayout;
+ reportPage.classList.toggle('page-utility-report',utilityLayout);
+ if(utilityLayout)return;
  const utility=['งานสาธารณูปโภคและระบบอาคาร','อาคารบำบัดน้ำเสีย','สถานีไฟฟ้าย่อยมหิดล','อาคารสิริวิทยา','อาคารศาลายา กองกายภาพฯ',FireReport.pairedScope].includes(scope);
  const administration=['งานบริหารและพัฒนาระบบ','ศูนย์การเรียนรู้มหิดล'].includes(scope);
  const auditorium=FireReport.pmhNames.includes(scope);
