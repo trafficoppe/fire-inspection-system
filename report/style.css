@@ -199,3 +199,11 @@ table.doc-table-sec td {
   .page.page-utility-report .utility-signatures { margin-top: 14pt; break-inside: avoid; }
   .page.page-utility-report .utility-director { margin-top: 15pt; }
 }
+
+/* In the three-building report, move table 2, its summary and sign-off together
+   when they no longer fit on the first printed page. */
+.report-tail { display: contents; }
+@media print {
+  .page.page-utility-report .report-tail { display: block; break-inside: avoid; }
+  .page.page-utility-report #emergencyLightReportSection .table-title { break-after: avoid; }
+}

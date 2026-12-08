@@ -30,7 +30,7 @@ async function updateReport(force=false){if(reportEdited&&!window.confirm('ก�
  const invalidWarning=report.invalidDates?` • อ่านวันที่ไม่ได้ ${report.invalidDates} รายการในขอบเขตที่เลือก (ไม่ทราบเดือน จึงไม่รวมในยอด)`:'';
  el('reportStatus').textContent=`โหลดข้อมูลแล้ว${invalidWarning}${report.unmatched?` • มีผลตรวจ ${report.unmatched} รายการที่จับคู่ทะเบียนไม่ได้ ไม่รวมในยอด`:''}`;
  el('sourceNote').textContent=`แหล่งข้อมูล: ทะเบียนถังดับเพลิงปัจจุบัน และผลตรวจเดือน${monthText} จากฐานข้อมูลงานจราจร ใช้ผลล่าสุดต่อถังที่จับคู่ได้แน่ชัด ไม่ใช่จำนวนครั้งตรวจ${invalidWarning}${report.unmatched?` • ผลตรวจจับคู่ไม่ได้ ${report.unmatched} รายการ`:''}`;
- document.title=`รายงานถังดับเพลิง_${scope||'รวมทุกอาคาร'}_${month}`;lastRendered={month,scope};await loadEmergencyLightReport(month,scope,()=>seq===run);if(seq!==run)return;loaded=true;controls();
+ document.title=`รายงานถังดับเพลิง_${scope||'รวมทุกอาคาร'}_${month}`;lastRendered={month,scope};await loadEmergencyLightReport(month,scope,()=>seq===run,report.rows.map(row=>row.department));if(seq!==run)return;loaded=true;controls();
  }catch(error){if(seq!==run)return;clear();el('reportStatus').hidden=false;el('reportStatus').textContent='ไม่สามารถแสดงรายงาน: '+error.message;console.error(error);}}
 function printReport(){if(!loaded)return;window.print();}
 const bangkokDate = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'});

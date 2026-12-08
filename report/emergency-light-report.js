@@ -6,10 +6,10 @@ function emergencyReportState(message){
  document.getElementById('emergencyLightNarrative')?.remove();
  document.getElementById('emergencyLightReportRows').replaceChildren();
 }
-function renderEmergencyLightSummary(rows,total,ready,notReady,note,all){
+function renderEmergencyLightSummary(rows,total,ready,notReady,note,all,byBuilding){
  emergencyReportState(note);
  const table=document.getElementById('emergencyLightReportTable');
- table.tHead.rows[0].cells[0].textContent=all?'อาคาร':'รายการ';
+ table.tHead.rows[0].cells[0].textContent=all||byBuilding?'อาคาร':'รายการ';
  for(const result of rows){
   const row=document.createElement('tr'), label=document.createElement('th');
   label.scope='row';
@@ -49,8 +49,10 @@ function summarizeEmergencyLightMonth(history,month){
  }
  return conflict?null:outcome;
 }
-async function loadEmergencyLightReport(month,scope,isCurrent){
+async function loadEmergencyLightReport(month,scope,isCurrent,buildingOrder){
  const all=!scope;
+ const byBuilding=scope===FireReport.utilityScope;
+ const buildings=byBuilding?(buildingOrder?.length?buildingOrder:FireReport.departments(scope)):[];
  const unavailable=name=>({name,total:null,ready:null,notReady:null});
  const combined='ไฟฉุกเฉิน';
  const hasGroups=typeof ALARM_DEPTS==='object' && ALARM_DEPTS!==null;
@@ -58,8 +60,9 @@ async function loadEmergencyLightReport(month,scope,isCurrent){
  const groups=all?configured:configured.filter(([,name])=>FireReport.includes(scope,name));
  const environment=FireReport.environmentName;
  const unsupported=all&&environment&&!groups.some(([,name])=>name===environment)?[unavailable(environment)]:[];
- const render=(rows,total,ready,notReady,note)=>renderEmergencyLightSummary(rows,total,ready,notReady,note,all);
- const emptyRows=()=>all?groups.map(([,name])=>unavailable(name)).concat(unsupported):[unavailable(combined)];
+ const orderRows=rows=>byBuilding?buildings.map(name=>rows.find(row=>row.name===name)??unavailable(name)):rows;
+ const render=(rows,total,ready,notReady,note)=>renderEmergencyLightSummary(rows,total,ready,notReady,note,all,byBuilding);
+ const emptyRows=()=>byBuilding?orderRows([]):all?groups.map(([,name])=>unavailable(name)).concat(unsupported):[unavailable(combined)];
  emergencyReportState('กำลังอ่านทะเบียนและผลตรวจโคมไฟฉุกเฉิน…');
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){render(emptyRows(),null,null,null,'เดือนรายงานไม่ถูกต้อง');return;}
  if(!window.FireLightPublicApi?.createReport||!hasGroups){render(emptyRows(),null,null,null,'ยังเชื่อมทะเบียนโคมไฟฉุกเฉินไม่ได้');return;}
@@ -94,8 +97,9 @@ async function loadEmergencyLightReport(month,scope,isCurrent){
   if(outcome===null){row.ready=row.notReady=null;continue;}
   if(row.ready!==null&&outcome.value)row[outcome.value]++;
  }
- const totals=Object.fromEntries(['total','ready','notReady'].map(k=>[k,rows.every(row=>Number.isSafeInteger(row[k]))?rows.reduce((sum,row)=>sum+row[k],0):null]));
+ const displayRows=orderRows(rows);
+ const totals=Object.fromEntries(['total','ready','notReady'].map(k=>[k,displayRows.every(row=>Number.isSafeInteger(row[k]))?displayRows.reduce((sum,row)=>sum+row[k],0):null]));
  const {total,ready,notReady}=totals;
  const note=total===null?'อ่านทะเบียนโคมไฟฉุกเฉินบางหน่วยงานไม่สำเร็จ (— คือไม่มีข้อมูลยืนยัน)':ready===null?'อ่านผลตรวจโคมไฟฉุกเฉินบางหน่วยงานไม่ครบ (— คือไม่มีข้อมูลยืนยัน)':'';
- render(all?rows.concat(unsupported):[{name:combined,...totals}],total,ready,notReady,note);
+ render(byBuilding?displayRows:all?rows.concat(unsupported):[{name:combined,...totals}],total,ready,notReady,note);
 }
