@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>รายงานผลการตรวจถังดับเพลิง</title>
   
-  <link rel="stylesheet" href="style.css?v=utilities-buildings-signspace-20261208">
+  <link rel="stylesheet" href="style.css?v=utilities-buildings-summary-20261208">
   <link rel="stylesheet" href="theme.css?v=1.7.1">
   <link rel="stylesheet" href="print-footer.css?v=effective-2569">
   <style> .page .indent-para.intro-compact { text-align: left; text-justify: auto; letter-spacing: normal; word-spacing: normal; } .page .intro-compact .intro-ending { white-space: normal; } #emergencyLightReportTable { table-layout: fixed; width: 100%; } #emergencyLightReportTable :is(th,td) { overflow-wrap: anywhere; white-space: normal; vertical-align: top; font-size: 12pt; } #emergencyLightReportTable thead { display: table-header-group; } #emergencyLightReportTable tr { break-inside: avoid; } </style>
@@ -58,7 +58,7 @@
       <tr>
         <td style="width: 1%; white-space: nowrap; vertical-align: top; border: none; padding: 0 10px 0 0;">เรื่อง</td>
         <td style="vertical-align: top; border: none; padding: 0;">
-          รายงานผลการตรวจถังดับเพลิงเดือน<span id="subjectMonthText">.......</span>
+          <span id="subjectTitle">รายงานผลการตรวจถังดับเพลิงเดือน</span><span id="subjectMonthText">.......</span>
         </td>
       </tr>
       <tr>
@@ -68,7 +68,7 @@
     </table>
 
     <div class="indent-para intro-compact">
-      ตามที่ <span id="introDepartment">งานจราจรและความปลอดภัย กองกายภาพและสิ่งแวดล้อม</span> ได้รับมอบหมายให้ดำเนินการตรวจสอบถังดับเพลิง <span id="introScope">ภายในอาคารที่อยู่ในความดูแลของกองกายภาพและสิ่งแวดล้อม</span> พร้อมทั้งจัดส่งผลการตรวจสอบในรูปแบบ<span class="intro-ending">รายงานประจำเดือน นั้น</span>
+      ตามที่ <span id="introDepartment">งานจราจรและความปลอดภัย กองกายภาพและสิ่งแวดล้อม</span> ได้รับมอบหมายให้ดำเนินการตรวจสอบถังดับเพลิง<span id="introEmergencyLights"></span> <span id="introScope">ภายในอาคารที่อยู่ในความดูแลของกองกายภาพและสิ่งแวดล้อม</span> พร้อมทั้งจัดส่งผลการตรวจสอบในรูปแบบ<span class="intro-ending">รายงานประจำเดือน นั้น</span>
     </div>
     <div class="indent-para">
       ในการนี้ <span id="senderDepartment">งานจราจรและความปลอดภัย</span> จึงขอนำส่งรายงานผลการตรวจสอบถังดับเพลิงประจำเดือน<span id="monthText">......................</span> โดยมีรายละเอียดสรุปพอสังเขป ดังนี้
@@ -101,13 +101,13 @@
       </table>
     </section>
 
-    <div class="report-tail">
     <!-- ส่วนสรุปผล (ของเดิมที่อยู่ด้านล่างสุด) -->
     <div class="indent-para" id="scopeSummary"></div>
 
 
     
     <div class="indent-para" id="combinedSummary" hidden></div>
+    <div class="report-tail">
     <!-- ส่วนท้ายเอกสาร -->
     <div style="margin-left: 2.5cm; font-size: 16pt; margin-top: 0;">
       จึงเรียนมาเพื่อโปรดทราบ
@@ -140,6 +140,6 @@
   <script src="../alarm-data.js"></script>
   <script src="../emergency-light.public-api.js?v=20261125-report1"></script>
   <script src="emergency-light-report.js?v=utilities-buildings-20261208"></script>
-  <script src="script.js?v=utilities-buildings-20261208"></script>
+  <script src="script.js?v=utilities-buildings-summary-20261208"></script>
 </body>
 </html>

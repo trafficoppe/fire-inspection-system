@@ -52,6 +52,9 @@ window.addEventListener('DOMContentLoaded',()=>{
 });
 
 function setReportDepartment(scope){
+ const utility=scope===FireReport.utilityScope;
+ el('subjectTitle').textContent=utility?'รายงานผลการตรวจถังดับเพลิงและโคมไฟฉุกเฉิน เดือน':'รายงานผลการตรวจถังดับเพลิงเดือน';
+ el('introEmergencyLights').textContent=utility?'และโคมไฟฉุกเฉิน':'';
  const reportingUnit=scope===FireReport.environmentName?'งานภูมิทัศน์และสิ่งแวดล้อม':['อาคารบำบัดน้ำเสีย','สถานีไฟฟ้าย่อยมหิดล','อาคารสิริวิทยา','อาคารศาลายา กองกายภาพฯ',FireReport.libraryName,FireReport.pairedScope].includes(scope)?'งานสาธารณูปโภคและระบบอาคาร':FireReport.pmhNames.includes(scope)?FireReport.pmhLabel:scope;
  el('headerDepartment').textContent=reportingUnit||'งานจราจรและความปลอดภัย';
  el('introDepartment').textContent=reportingUnit||'งานจราจรและความปลอดภัย กองกายภาพและสิ่งแวดล้อม';

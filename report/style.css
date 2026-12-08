@@ -180,7 +180,7 @@ table.doc-table-sec td {
   font-family: FireFooterSarabun, 'TH Sarabun New', Sarabun, sans-serif;
 }
 .page .utility-signatures {
-  margin-top: 20mm;
+  margin-top: 40mm;
   text-align: center;
 }
 .page .utility-signatures, .page .utility-signatures * {
@@ -191,7 +191,7 @@ table.doc-table-sec td {
   grid-template-columns: 25% 40% 35%;
   align-items: start;
 }
-.utility-director { margin-top: 18mm; }
+.utility-director { margin-top: 36mm; }
 @media print {
   .page.page-utility-report .indent-para { margin-bottom: 14pt !important; }
   .page.page-utility-report table.doc-table { margin-bottom: 14pt !important; }
@@ -200,7 +200,7 @@ table.doc-table-sec td {
 }
 
 /* Keep both tables on the first page of the utilities layout and start
-   the second page with the existing narrative and sign-off. */
+   the second page with only the closing line and sign-off. */
 .report-tail { display: contents; }
 @media print {
   .page.page-utility-report .report-tail { display: block; break-before: page; }
