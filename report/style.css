@@ -193,6 +193,8 @@ table.doc-table-sec td {
 }
 .utility-director { margin-top: 18pt; }
 @media print {
-  .page.page-utility-report { border-bottom: 0 !important; }
-  .page .utility-signatures { break-inside: avoid; }
+  .page.page-utility-report .indent-para { margin-bottom: 14pt !important; }
+  .page.page-utility-report table.doc-table { margin-bottom: 14pt !important; }
+  .page.page-utility-report .utility-signatures { margin-top: 14pt; break-inside: avoid; }
+  .page.page-utility-report .utility-director { margin-top: 15pt; }
 }
