@@ -174,3 +174,25 @@ table.doc-table-sec td {
 #alarmReportSection[hidden]{display:none!important;}
 /* Center the contents of the alarm table without changing its left-aligned title. */
 #fireAlarmTable th,#fireAlarmTable td{text-align:center!important;vertical-align:middle!important;}
+
+/* Utilities three-building report: a separate signature block and unchanged page footer. */
+.page.page-utility-report {
+  font-family: FireFooterSarabun, 'TH Sarabun New', Sarabun, sans-serif;
+}
+.page .utility-signatures {
+  margin-top: 20pt;
+  text-align: center;
+}
+.page .utility-signatures, .page .utility-signatures * {
+  font-size: 14pt !important;
+}
+.utility-signers {
+  display: grid;
+  grid-template-columns: 25% 40% 35%;
+  align-items: start;
+}
+.utility-director { margin-top: 18pt; }
+@media print {
+  .page.page-utility-report { border-bottom: 0 !important; }
+  .page .utility-signatures { break-inside: avoid; }
+}
