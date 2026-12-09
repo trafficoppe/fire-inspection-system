@@ -215,3 +215,11 @@ table.doc-table-sec td {
   .page:not(.page-utility-report) .report-tail { display: block; break-inside: avoid; }
   .page #scopeSummary, .page #combinedSummary { break-inside: avoid; }
 }
+
+/* Match the reference's vertical spacing without changing the page-one
+   scale or the existing signer widths and text wrapping. */
+@media print {
+  .page.page-utility-report .report-tail { padding-top: 23pt; }
+  .page.page-utility-report .utility-signatures { margin-top: 16mm; }
+  .page.page-utility-report .utility-director { margin-top: 18mm; }
+}
