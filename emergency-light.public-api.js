@@ -51,16 +51,17 @@
     const payload=args[1],requestId=args[2];
     if(!isRecord(payload)||typeof requestId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9-]{15,79}$/.test(requestId))throw Error('ข้อมูลไม่ถูกต้อง กรุณาตรวจข้อมูลแล้วลองใหม่');
     const result=await request(address,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,dept:slug,requestId,payload})},25000,writeError);
-    if(result.status!=='success')return {status:result.status};
-    if(result.requestId!==requestId)throw Error(writeError);
+    // No-login submissions are queued for staff review: the server answers "received" + a reference number.
+    if(result.status!=='received')return {status:result.status};
+    if(result.requestId!==requestId||typeof result.reference!=='string'||!/^EL\d{6}-[A-Z2-9]{6}$/.test(result.reference))throw Error(writeError);
     if(method==='inspectEmergencyLightAsset'&&result.assetId!==payload.assetId)throw Error(writeError);
-    return {status:'success',requestId,assetId:result.assetId};
+    return {status:'received',requestId,assetId:result.assetId,reference:result.reference,duplicate:result.duplicate===true};
    }
    const url=new URL(address);url.searchParams.set('action',action);url.searchParams.set('dept',slug);
    if(history){if(typeof args[1]!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(args[1]))throw Error('ไม่พบโคมไฟตัวนี้ในทะเบียนของหน่วยงาน');url.searchParams.set('assetId',args[1]);}
    const result=await request(url.href,{method:'GET'},10000,readError);
    if(result.status!=='success')return {status:result.status};
-   const key=history?'rows':'items',fields=history?(readOnly?['inspectionDate','testStatus','batteryStatus']:['inspectionDate','testStatus','batteryStatus','inspectorName']):['assetId','assetNo','location'];
+   const key=history?'rows':'items',fields=history?['inspectionDate','testStatus','batteryStatus']:['assetId','assetNo','location']; // public: approved columns only
    if(!Array.isArray(result[key]))throw Error(readError);
    return {status:'success',[key]:result[key].map(row=>pick(row,fields))};
   };
