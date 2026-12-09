@@ -30,7 +30,7 @@ async function updateReport(force=false){if(reportEdited&&!window.confirm('ก�
  const invalidWarning=report.invalidDates?` • อ่านวันที่ไม่ได้ ${report.invalidDates} รายการในขอบเขตที่เลือก (ไม่ทราบเดือน จึงไม่รวมในยอด)`:'';
  el('reportStatus').textContent=`โหลดข้อมูลแล้ว${invalidWarning}${report.unmatched?` • มีผลตรวจ ${report.unmatched} รายการที่จับคู่ทะเบียนไม่ได้ ไม่รวมในยอด`:''}`;
  el('sourceNote').textContent=`แหล่งข้อมูล: ทะเบียนถังดับเพลิงปัจจุบัน และผลตรวจเดือน${monthText} จากฐานข้อมูลงานจราจร ใช้ผลล่าสุดต่อถังที่จับคู่ได้แน่ชัด ไม่ใช่จำนวนครั้งตรวจ${invalidWarning}${report.unmatched?` • ผลตรวจจับคู่ไม่ได้ ${report.unmatched} รายการ`:''}`;
- document.title=`รายงานถังดับเพลิง_${scope||'รวมทุกอาคาร'}_${month}`;lastRendered={month,scope};await loadEmergencyLightReport(month,scope,()=>seq===run);if(seq!==run)return;loaded=true;controls();
+ document.title=`รายงานผลการตรวจถังดับเพลิงและโคมไฟฟ้าแสงสว่างฉุกเฉิน_${scope||'รวมทุกอาคาร'}_${month}`;lastRendered={month,scope};await loadEmergencyLightReport(month,scope,()=>seq===run,report.rows.map(row=>row.department));if(seq!==run)return;loaded=true;controls();
  }catch(error){if(seq!==run)return;clear();el('reportStatus').hidden=false;el('reportStatus').textContent='ไม่สามารถแสดงรายงาน: '+error.message;console.error(error);}}
 function printReport(){if(!loaded)return;window.print();}
 const bangkokDate = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -42,8 +42,8 @@ function extinguisherReportSummary(report,scope){
  const t=report.totals;
  const site=scope?' ในขอบเขต '+scope:' ของอาคารที่อยู่ในความดูแลของกองกายภาพและสิ่งแวดล้อม';
  const missing=report.missingInventory||[];
- if(missing.length&&missing.length===report.rows.length)return 'ยังไม่พบข้อมูลทะเบียนถังดับเพลิงของ '+missing.join(' และ ')+' จึงยังสรุปจำนวนและความพร้อมไม่ได้';
- return 'จากการรวบรวมผลการตรวจถังดับเพลิง'+site+' มีถังดับเพลิงตามทะเบียน '+t.total+' ถัง พบว่าพร้อมใช้งาน '+t.ready+' ถัง และไม่พร้อมใช้งาน '+t.notReady+' ถัง'+(missing.length?' (ยังไม่รวม '+missing.join(' และ ')+' เนื่องจากไม่พบข้อมูลทะเบียน)':'');
+ if(missing.length&&missing.length===report.rows.length)return 'จากการรวบรวมผลการตรวจถังดับเพลิงและโคมไฟฟ้าแสงสว่างฉุกเฉิน'+site+' ยังไม่พบข้อมูลทะเบียนถังดับเพลิงของ '+missing.join(' และ ')+' จึงยังสรุปจำนวนและความพร้อมของถังดับเพลิงไม่ได้';
+ return 'จากการรวบรวมผลการตรวจถังดับเพลิงและโคมไฟฟ้าแสงสว่างฉุกเฉิน'+site+' มีถังดับเพลิงตามทะเบียน '+t.total+' ถัง พบว่าพร้อมใช้งาน '+t.ready+' ถัง และไม่พร้อมใช้งาน '+t.notReady+' ถัง'+(missing.length?' (ยังไม่รวม '+missing.join(' และ ')+' เนื่องจากไม่พบข้อมูลทะเบียน)':'');
 }
 window.addEventListener('DOMContentLoaded',()=>{
  const today=bangkokToday();
@@ -65,9 +65,10 @@ function setReportSigner(scope){
  el('defaultSignature').hidden=utilityLayout;
  reportPage.classList.toggle('page-utility-report',utilityLayout);
  if(utilityLayout)return;
- const utility=['งานสาธารณูปโภคและระบบอาคาร','อาคารบำบัดน้ำเสีย','สถานีไฟฟ้าย่อยมหิดล','อาคารสิริวิทยา','อาคารศาลายา กองกายภาพฯ',FireReport.pairedScope].includes(scope);
- const administration=['งานบริหารและพัฒนาระบบ','ศูนย์การเรียนรู้มหิดล'].includes(scope);
+ const utility=['งานสาธารณูปโภคและระบบอาคาร','อาคารบำบัดน้ำเสีย','สถานีไฟฟ้าย่อยมหิดล','อาคารสิริวิทยา','อาคารศาลายา กองกายภาพฯ',FireReport.pairedScope,FireReport.libraryName].includes(scope);
+ const administration=scope==='งานบริหารและพัฒนาระบบ';
+ const traffic=!scope||scope===deptMap.traffic;
  const auditorium=FireReport.pmhNames.includes(scope);
- el('signerName').textContent=scope===FireReport.environmentName?'(นายมนัสชาย ประเดิมชัย)':auditorium?'(นายจักรยศนันท์ เตียวตระกูล)':administration?'(นางสาวอรวรรณ ไพรี)':utility?'(ว่าที่ร้อยตรีอัครนันท์ เซี่ยงเห็น)':scope?'(นายพุฒิเศรษฐ์ ตันติเมธิน)':'(นายยุทธภูมิ ญานเพิ่ม)';
- el('signerPosition').textContent=scope===FireReport.environmentName?'หัวหน้างานภูมิทัศน์และสิ่งแวดล้อม':auditorium?'เจ้าหน้าที่บริหารงานทั่วไป':administration?'รักษาการแทนหัวหน้างานบริหารและพัฒนาระบบ':utility?'หัวหน้างานสาธารณูปโภคและระบบอาคาร':scope?'ผู้อำนวยการกองกายภาพและสิ่งแวดล้อม':'หัวหน้างานจราจรและความปลอดภัย';
+ el('signerName').textContent=scope===FireReport.environmentName?'(นายมนัสชาย ประเดิมชัย)':auditorium?'(นายจักรยศนันท์ เตียวตระกูล)':administration?'(นางสาวอรวรรณ ไพรี)':utility?'(ว่าที่ร้อยตรีอัครนันท์ เซี่ยงเห็น)':traffic?'(นายยุทธภูมิ ญานเพิ่ม)':'(นายพุฒิเศรษฐ์ ตันติเมธิน)';
+ el('signerPosition').textContent=scope===FireReport.environmentName?'หัวหน้างานภูมิทัศน์และสิ่งแวดล้อม':auditorium?'หัวหน้างานบริหารอาคารมหิดลสิทธาคาร':administration?'รักษาการแทนหัวหน้างานบริหารและพัฒนาระบบ':utility?'หัวหน้างานสาธารณูปโภคและระบบอาคาร':traffic?'หัวหน้างานจราจรและความปลอดภัย':'ผู้อำนวยการกองกายภาพและสิ่งแวดล้อม';
 }
