@@ -207,3 +207,11 @@ table.doc-table-sec td {
   .page.page-utility-report #emergencyLightReportSection { break-inside: avoid; }
   .page.page-utility-report #emergencyLightReportSection .table-title { break-after: avoid; }
 }
+
+/* Use the bundled Thai document font in print for every unit. Avoid layout
+   shifts or spillover when the external font is slow or unavailable. */
+@media print {
+  .page { font-family: FireFooterSarabun, 'TH Sarabun New', Sarabun, sans-serif; }
+  .page:not(.page-utility-report) .report-tail { display: block; break-inside: avoid; }
+  .page #scopeSummary, .page #combinedSummary { break-inside: avoid; }
+}
