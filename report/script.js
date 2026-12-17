@@ -53,7 +53,9 @@ window.addEventListener('DOMContentLoaded',()=>{
 
 function setReportDepartment(scope){
  const reportingUnit=scope===FireReport.environmentName?'งานภูมิทัศน์และสิ่งแวดล้อม':['อาคารบำบัดน้ำเสีย','สถานีไฟฟ้าย่อยมหิดล','อาคารสิริวิทยา','อาคารศาลายา กองกายภาพฯ',FireReport.libraryName,FireReport.pairedScope].includes(scope)?'งานสาธารณูปโภคและระบบอาคาร':FireReport.pmhNames.includes(scope)?FireReport.pmhLabel:scope;
- el('headerDepartment').textContent=reportingUnit||'งานจราจรและความปลอดภัย';
+ const headerUnit=scope===FireReport.siriName?FireReport.siriName:(reportingUnit||'งานจราจรและความปลอดภัย');
+ el('headerDepartment').textContent=headerUnit;
+ el('headerPhone').textContent=scope===FireReport.siriName?'โทร. 02-441-4400 ต่อ 1222':FireReport.pmhNames.includes(scope)?'โทร. 02-849-6565 ต่อ 6610':reportingUnit===FireReport.utilityScope?'โทร. 02-441-4400 ต่อ 1205':'โทร. 02-441-4400 ต่อ 1253';
  el('introDepartment').textContent=reportingUnit||'งานจราจรและความปลอดภัย กองกายภาพและสิ่งแวดล้อม';
  el('senderDepartment').textContent=reportingUnit||'งานจราจรและความปลอดภัย';
  el('introScope').textContent=scope===FireReport.utilityScope?'ภายในอาคารบำบัดน้ำเสีย สถานีไฟฟ้าย่อยมหิดล และอาคารศาลายา':scope===FireReport.pairedScope?'ภายในศูนย์การเรียนรู้มหิดลและอาคารสิริวิทยา':scope?'เฉพาะพื้นที่ของ'+scope:'ภายในอาคารที่อยู่ในความดูแลของกองกายภาพและสิ่งแวดล้อม';
