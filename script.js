@@ -16,6 +16,10 @@ const CACHE_KEY = "gasData_folder_and_sheet_photos_dept_scope_v1_" + DEPT_NAME;
 
 let renderedRecords = [];
 let selectedRecord = null;
+let lastTankInventory = [];
+const tankQueue = window.FireInspectionQueue?.create('tank.' + DEPT_NAME);
+const tankQueueId = row => row && !row._ambiguousAsset ? assetOf(row) : '';
+function clearInventoryCache() { try { sessionStorage.removeItem(CACHE_KEY); } catch (_) {} }
 function extinguisherKey(value) {
     const v = String(value ?? '').trim();
     return v && v !== '-' && v.toLowerCase() !== 'null' ? v : '';
@@ -86,7 +90,7 @@ function showSection(sectionId) {
 }
 
 function clearCacheAndReload() {
-    sessionStorage.removeItem(CACHE_KEY);
+    clearInventoryCache();
     loadExtinguishers();
 }
 
@@ -141,17 +145,25 @@ async function loadExtinguishers() {
     const container = document.getElementById('extinguisher-container');
     const countBadge = document.getElementById('ext-count');
 
-    const cachedData = sessionStorage.getItem(CACHE_KEY);
+    let cachedData = null;
+    try { cachedData = sessionStorage.getItem(CACHE_KEY); } catch (_) {}
     let hasCache = false;
 
     if (cachedData) {
         try {
             const parsed = JSON.parse(cachedData);
             renderList(parsed, container, countBadge);
+            window.FireTankTags?.setInventory(parsed);
             hasCache = true;
         } catch (e) {
             console.error("Cache parsing error:", e);
         }
+    }
+
+    if (!hasCache && lastTankInventory.length) {
+        renderList(lastTankInventory, container, countBadge);
+        window.FireTankTags?.setInventory(lastTankInventory);
+        hasCache = true;
     }
 
     if (!hasCache) {
@@ -176,7 +188,7 @@ async function loadExtinguishers() {
         }
         const filtered = prepareRecords(allData.filter(item => extinguisherKey(item['หน่วยงาน']) === DEPT_NAME));
 
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify(filtered));
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(filtered)); } catch (_) {}
         renderList(filtered, container, countBadge);
         window.FireTankTags?.setInventory(filtered);
 
@@ -195,46 +207,32 @@ async function loadExtinguishers() {
 }
 
 function renderList(data, container, countBadge) {
+    lastTankInventory = data || [];
     if (!data || data.length === 0) {
         container.innerHTML = `<div class="text-center text-muted py-5 bg-white rounded-3 border shadow-sm" style="font-size: 12px;">ยังไม่มีข้อมูลถังดับเพลิงในระบบ</div>`;
         countBadge.innerText = `พบ 0 รายการ`;
         return;
     }
 
-    let inspectedLog = JSON.parse(localStorage.getItem('inspectedLog_confirmed_v2_' + DEPT_NAME) || '{}');
-    const now = new Date().getTime();
-
-    data.sort((a, b) => {
-        const aId = a._recordKey;
-        const bId = b._recordKey;
-        const aInspected = inspectedLog[aId] && (now - inspectedLog[aId].timestamp < 10 * 60 * 1000) ? 1 : 0;
-        const bInspected = inspectedLog[bId] && (now - inspectedLog[bId].timestamp < 10 * 60 * 1000) ? 1 : 0;
-        return aInspected - bInspected;
-    });
+    const checked = tankQueue?.snapshot() ?? new Map();
+    const ordered = window.FireInspectionQueue?.ordered(data, tankQueueId, checked) ?? data;
 
     container.innerHTML = '';
-    countBadge.innerText = `พบ ${data.length} รายการ`;
+    countBadge.innerText = `พบ ${ordered.length} รายการ`;
 
-    renderedRecords = data.slice();
-    data.forEach((ext, recordIndex) => {
-        const recordKey = ext._recordKey;
+    renderedRecords = ordered;
+    ordered.forEach((ext, recordIndex) => {
         const assetCode = assetOf(ext);
         let cardStyle = "background-color: #ffffff;"; 
         let statusBadge = "";
 
-        if (inspectedLog[recordKey]) {
-            const timeDiff = now - inspectedLog[recordKey].timestamp;
-            if (timeDiff < 10 * 60 * 1000) { 
-                if (inspectedLog[recordKey].status === 'pass') {
-                    cardStyle = "background-color: #d1e7dd !important;";
-                    statusBadge = `<span class="badge bg-success ms-1 px-2 py-1 fw-normal rounded-pill" style="font-size: 10px;">ตรวจแล้ว</span>`;
-                } else {
-                    cardStyle = "background-color: #f8d7da !important;";
-                    statusBadge = `<span class="badge ms-1 px-2 py-1 fw-normal rounded-pill" style="background-color: #dc3545; color: white; font-size: 10px;">ชำรุด</span>`;
-                }
-            } else {
-                delete inspectedLog[recordKey];
-            }
+        const state = checked.get(tankQueueId(ext));
+        if (state?.outcome === 'pass') {
+            cardStyle = "background-color: #d1e7dd !important;";
+            statusBadge = `<span class="badge bg-success ms-1 px-2 py-1 fw-normal rounded-pill" style="font-size: 10px;">ตรวจแล้ว</span>`;
+        } else if (state?.outcome === 'fail') {
+            cardStyle = "background-color: #f8d7da !important;";
+            statusBadge = `<span class="badge ms-1 me-1 bg-secondary fw-normal">ตรวจแล้ว</span><span class="badge fw-normal" style="background-color: #dc3545; color: white; font-size: 10px;">ชำรุด</span>`;
         }
 
         // ใช้โฟลเดอร์ images ตามรหัสครุภัณฑ์ที่ไม่ซ้ำ ห้าม fallback ไปเลขถัง
@@ -264,8 +262,6 @@ function renderList(data, container, countBadge) {
         `;
     });
 
-    localStorage.setItem('inspectedLog_confirmed_v2_' + DEPT_NAME, JSON.stringify(inspectedLog));
-
     const carousels = document.querySelectorAll('.carousel');
     carousels.forEach(carousel => {
         new bootstrap.Carousel(carousel, {
@@ -289,7 +285,7 @@ function setupForm() {
             else alert('กรุณาเลือกวันที่ตรวจที่ไม่เกินวันนี้');
             return;
         }
-        const recordKey = selectedRecord._recordKey;
+        const queueId = tankQueueId(selectedRecord);
 
         const submitBtn = form.querySelector('button[type="submit"]');
         submitBtn.disabled = true; // ป้องกันการกดปุ่มซ้ำ
@@ -346,14 +342,8 @@ function setupForm() {
             return;
         }
 
-        // 2. อัปเดตสถานะการ์ดให้เป็น "ตรวจแล้ว" ในเครื่องทันที
-        let inspectedLog = JSON.parse(localStorage.getItem('inspectedLog_confirmed_v2_' + DEPT_NAME) || '{}');
-        inspectedLog[recordKey] = {
-            timestamp: new Date().getTime(),
-            status: isAllPass ? 'pass' : 'fail'
-        };
-        localStorage.setItem('inspectedLog_confirmed_v2_' + DEPT_NAME, JSON.stringify(inspectedLog));
-        sessionStorage.removeItem(CACHE_KEY);
+        tankQueue?.confirm(queueId, inspectionDate, isAllPass ? 'pass' : 'fail');
+        clearInventoryCache();
 
         // 3. แสดง Popup SweetAlert2 แจ้งเตือนกลางจอ
         if (typeof Swal !== 'undefined') {

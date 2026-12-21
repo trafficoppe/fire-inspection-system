@@ -5,31 +5,10 @@
  const unavailable='ยังเชื่อมระบบทะเบียนไม่ได้ กรุณาลองใหม่อีกครั้ง';
  let dept='', slug='', selected=null, generation=0, busy=false, ready=false;
  const pending=new Map();
- const checkedTtl=10*60*1000;
- let checkedMemory=new Map(), visibleItems=[], checkedTimer;
- const checkedKey=()=> 'oppe.emergency-light.confirmed.v1.'+(demo?'demo.':'public.')+slug;
- function recentChecks(now){
-  const recent=new Map();
-  const accept=entry=>{
-   if(!Array.isArray(entry)||entry.length!==3)return;
-   const [id,at,outcome]=entry;
-   if(!str(id,120)||!Number.isFinite(at)||at>now||now-at>=checkedTtl||!['normal','fault'].includes(outcome))return;
-   const previous=recent.get(id);
-   if(!previous||at>previous.at)recent.set(id,{at,outcome});
-  };
-  try{
-   const data=JSON.parse(window.localStorage.getItem(checkedKey())||'[]');
-   if(Array.isArray(data))data.slice(-500).forEach(accept);
-  }catch(_){}
-  checkedMemory.forEach(({at,outcome},id)=>accept([id,at,outcome]));
-  checkedMemory=recent;
-  return recent;
- }
+ let lightQueue, visibleItems=[];
  function rememberChecked(asset){
-  const at=Date.now(), recent=recentChecks(at);
-  recent.set(asset.assetId,{at,outcome:asset.testStatus==='ปกติ'&&asset.batteryStatus==='ปกติ'?'normal':'fault'});
-  const stored=[...recent].sort((a,b)=>a[1].at-b[1].at).slice(-500).map(([id,value])=>[id,value.at,value.outcome]);
-  try{window.localStorage.setItem(checkedKey(),JSON.stringify(stored));}catch(_){}
+  lightQueue?.confirm(asset.assetId,asset.inspectionDate,
+   asset.testStatus==='ปกติ'&&asset.batteryStatus==='ปกติ'?'pass':'fail');
  }
  const months=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
  let historyRows=null,historyGeneration=0,historyAssetId=null,historyPdfAsset=null,historyOpener=null;
@@ -72,21 +51,16 @@
  function updateExportButton(){$('inventory-pdf').disabled=!ready||!visibleItems.length||exportBusy;}
  function setReady(on){ready=on;$('add').disabled=!on;updateExportButton();}
  function showRows(items){
-  const fragment=document.createDocumentFragment(), now=Date.now(), recent=recentChecks(now);
-  const unchecked=[], checked=[];
-  for(const asset of items){
-   if(recent.has(asset.assetId))checked.push(asset);else unchecked.push(asset);
-  }
-  let refreshAt=Infinity;
-  for(const asset of unchecked.concat(checked)){
-   const state=recent.get(asset.assetId);
-   const card=node('article','','asset-card'+(state?' is-checked-'+state.outcome:''));
+  const fragment=document.createDocumentFragment(), checked=lightQueue?.snapshot()??new Map();
+  const ordered=window.FireInspectionQueue?.ordered(items,asset=>asset.assetId,checked)??items;
+  for(const asset of ordered){
+   const state=checked.get(asset.assetId);
+   const card=node('article','','asset-card'+(state?' is-checked-'+(state.outcome==='pass'?'normal':'fault'):''));
    card.append(node('p','ตัวที่ '+asset.assetNo),node('p','จุดติดตั้ง '+asset.location));
    if(state){
-    refreshAt=Math.min(refreshAt,state.at+checkedTtl);
     const badges=node('div','','asset-check-status');
     badges.append(node('span','✓ ตรวจแล้ว','asset-check-badge'));
-    if(state.outcome==='fault')badges.append(node('span','พบข้อบกพร่อง','asset-check-badge asset-fault-badge'));
+    if(state.outcome==='fail')badges.append(node('span','พบข้อบกพร่อง','asset-check-badge asset-fault-badge'));
     card.append(badges);
    }
    const buttons=node('div','','row-actions');
@@ -94,10 +68,6 @@
    card.append(buttons);fragment.append(card);
   }
   $('items').replaceChildren(fragment);
-  clearTimeout(checkedTimer);
-  if(refreshAt<Infinity)checkedTimer=setTimeout(()=>{
-   if(!$('inventory').hidden&&!$('history').open&&!busy&&ready)showRows(visibleItems);
-  },Math.max(1,refreshAt-Date.now()));
  }
  async function exportInventory(){
   if(!ready||!visibleItems.length||exportBusy)return;
@@ -278,6 +248,7 @@
   const safe=vals.length===1?vals[0]:vals.length===0&&demo?'traffic':null;
   if(!safe||!Object.hasOwn(ALARM_DEPTS,safe)){$('inventory').hidden=true;msg('ไม่พบหน่วยงาน กรุณากลับไปเลือกหน่วยงานจากหน้าหลัก');return;}
   slug=safe;dept=ALARM_DEPTS[slug];$('department').textContent=dept;
+  lightQueue=window.FireInspectionQueue?.create('light.'+(demo?'demo.':'public.')+slug);
   $('list-back').href='inspection-choice.html?dept='+encodeURIComponent(slug);
   callBackend=demo?window.FireLightDemo.create(slug):transport.create(slug);
   load();
