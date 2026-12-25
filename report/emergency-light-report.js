@@ -37,7 +37,35 @@ function renderEmergencyLightSummary(rows,total,ready,notReady,note,all,byBuildi
   paragraph.append(narrative);
  }
 }
-function summarizeEmergencyLightMonth(history,month){
+// Report-only decisions for MLC, November 2569, from the operator-confirmed
+// reconciliation of 16 conflicts. Key by stable asset ID, not sheet position.
+// Entry format: [inspection date, confirmed result, other recorded result].
+// N = normal, F = abnormal; positions: function test, battery.
+// Both original results must still match; a new date or new result is not overridden.
+const emergencyReportMlcNov2026 = new Map([
+ ["0f88ebd7-6013-455e-b054-75ddfcfa5776",["2026-11-20","FF","NN"]],
+ ["15e0b1b7-61d9-46e9-93e2-4dada7a230d1",["2026-11-20","FF","NN"]],
+ ["a561662e-8004-43c2-97cb-6e2abba833b1",["2026-11-20","FF","NN"]],
+ ["cc2cd34d-3b60-477b-aced-e0b4e96e73dc",["2026-11-23","NN","FF"]],
+ ["a09558b2-d24b-4b31-abae-67280ea9043c",["2026-11-23","NN","FF"]],
+ ["e3b693c8-e6d1-40e3-b436-a4caa200deef",["2026-11-23","NN","FF"]],
+ ["ace62e9c-bb18-4ae3-8adf-df9df95e8664",["2026-11-23","NN","FF"]],
+ ["c6f50e6b-046e-4b45-9441-48d1f2c42a90",["2026-11-23","NN","FF"]],
+ ["7de299cb-57dd-44ac-8c17-af95c1c8e2f6",["2026-11-23","NN","FF"]],
+ ["c9e3db03-87d7-4056-a8c8-f6b93c6b92e3",["2026-11-23","NN","FF"]],
+ ["bcdb73fe-7fa5-4716-8ce5-79e8300c59ec",["2026-11-23","NN","FF"]],
+ ["44d2c9fe-309b-4ddb-909b-f892a73194e1",["2026-11-23","NN","FF"]],
+ ["f5fb8842-850a-48f7-a938-ef1a95ebc70d",["2026-11-23","NN","FF"]],
+ ["bf8c63d1-16c1-4f10-816e-27351a0da714",["2026-11-24","NN","FF"]],
+ ["692a7b80-0c98-4e67-a760-d7b46e62fc48",["2026-11-24","FF","NN"]],
+ ["4d025ccc-6d76-4c8a-8967-d2894a2c67c1",["2026-11-24","FF","NN"]]
+]);
+function emergencyReportResultKey(row){
+ const code=value=>value==='ปกติ'?'N':value==='ไม่ปกติ'?'F':'?';
+ return code(row.testStatus)+code(row.batteryStatus);
+}
+
+function summarizeEmergencyLightMonth(history,month,confirmed){
  const statuses=['ปกติ','ไม่ปกติ'];
  let date='',outcome=null,conflict=false;
  for(const row of history){
@@ -48,6 +76,10 @@ function summarizeEmergencyLightMonth(history,month){
   const next=[row.testStatus,row.batteryStatus].every(v=>statuses.includes(v))?(row.testStatus==='ปกติ'&&row.batteryStatus==='ปกติ'?'ready':'notReady'):null;
   if(row.inspectionDate>date){date=row.inspectionDate;outcome=next;conflict=false;}
   else if(row.inspectionDate===date&&outcome!==next)conflict=true;
+ }
+ if(conflict&&confirmed&&date===confirmed[0]){
+  const keys=new Set(history.filter(row=>row.inspectionDate===date).map(emergencyReportResultKey));
+  if(keys.size===2&&keys.has(confirmed[1])&&keys.has(confirmed[2]))return confirmed[1]==='NN'?'ready':'notReady';
  }
  return conflict?null:outcome;
 }
@@ -118,9 +150,10 @@ function buildEmergencyLightRows(registry,history,groups,month){
   const total=assets.size;
   if(!history)return {name,total,ready:null,notReady:null};
   const row={name,total,ready:0,notReady:0};
-  for(const records of assets.values()){
+  for(const [id,records] of assets){
    try{
-    const outcome=summarizeEmergencyLightMonth(records,month);
+    const confirmed=month==='2026-11'&&name==='ศูนย์การเรียนรู้มหิดล'?emergencyReportMlcNov2026.get(id):undefined;
+    const outcome=summarizeEmergencyLightMonth(records,month,confirmed);
     if(outcome)row[outcome]++;
    }catch(_){
     return {name,total,ready:null,notReady:null};
